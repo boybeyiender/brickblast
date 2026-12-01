@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brickblast">
+<meta name="theme-color" content="#0b0820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<title>Brickblast</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" role="img" aria-label="Brickblast: brick breaker game. Drag or move the mouse to steer the paddle, tap, click or press space to launch the ball." tabindex="0"></canvas>
+<div id="safe" aria-hidden="true"></div>
+<noscript><p class="noscript">Brickblast needs JavaScript to run.</p></noscript>
+<script src="js/levels.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/adapters.js"></script>
+<script src="js/namefilter.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/game.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+</body>
+</html>

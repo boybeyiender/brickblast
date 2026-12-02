@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.boybeyiender.brickblast",
+      "sha256_cert_fingerprints": [
+        "C0:B1:D7:3E:98:6A:BA:CF:96:DA:77:41:E9:1E:DD:4B:7B:BE:94:01:31:A9:D1:08:18:E6:59:61:CB:F9:E3:B8"
+      ]
+    }
+  }
+]

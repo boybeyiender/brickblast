@@ -1,8 +1,8 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'brickblast-v27';
+const CACHE = 'brickblast-v28';
 const ASSETS = [
   './', 'index.html', 'css/style.css',
-  'js/levels.js', 'js/audio.js', 'js/adapters.js', 'js/namefilter.js', 'js/i18n.js', 'js/game.js',
+  'js/levels.js', 'js/audio.js', 'js/config.js', 'js/adapters.js', 'js/namefilter.js', 'js/i18n.js', 'js/game.js',
   'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png',
   'icons/icon-512.png', 'icons/icon-maskable-512.png',

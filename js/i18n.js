@@ -761,7 +761,19 @@
     "nf:Sadece harf, rakam, _ , - ve boşluk kullanabilirsin.":["Only letters, digits, _ , - and spaces.","Sadece harf, rakam, _ , - ve boşluk kullanabilirsin.","Nur Buchstaben, Ziffern, _ , - und Leerzeichen.","Solo letras, números, _ , - y espacios."],
     "nf:Bu isim kabul edilmiyor.":["This name is not accepted.","Bu isim kabul edilmiyor.","Dieser Name geht nicht.","Este nombre no se acepta."],
     "nf:Bu isim ayrılmış. Başka bir isim dene.":["This name is reserved. Try another.","Bu isim ayrılmış. Başka bir isim dene.","Name ist reserviert. Versuch einen anderen.","Nombre reservado. Prueba otro."],
-    "nf:Bu isim uygun değil.":["This name is not allowed.","Bu isim uygun değil.","Dieser Name ist nicht erlaubt.","Este nombre no está permitido."]};
+    "nf:Bu isim uygun değil.":["This name is not allowed.","Bu isim uygun değil.","Dieser Name ist nicht erlaubt.","Este nombre no está permitido."],
+    "board.title":["LEADERBOARD","SKOR TABLOSU","BESTENLISTE","CLASIFICACIÓN"],
+    "board.campaign":["STARS","YILDIZ","STERNE","ESTRELLAS"],
+    "board.endless":["ENDLESS","SONSUZ","ENDLOS","INFINITO"],
+    "board.daily":["DAILY","GÜNLÜK","TÄGLICH","DIARIO"],
+    "board.mutation":["WEEKEND","HAFTA SONU","WOCHENENDE","FINDE"],
+    "board.offline1":["Online leaderboard is not available yet.","Çevrimiçi skor tablosu henüz yok.","Online-Bestenliste noch nicht verfügbar.","La clasificación online aún no está disponible."],
+    "board.offline2":["Your best scores are kept on this device.","En iyi skorların bu cihazda saklanır.","Deine Bestwerte bleiben auf diesem Gerät.","Tus mejores marcas se guardan en este dispositivo."],
+    "board.local_best":["YOUR BEST  ","EN İYİN  ","DEIN BESTWERT  ","TU MEJOR  "],
+    "board.loading":["Loading…","Yükleniyor…","Lädt…","Cargando…"],
+    "board.empty":["No scores yet - be the first!","Henüz skor yok - ilk sen ol!","Noch keine Werte - sei der Erste!","Aún no hay marcas: ¡sé el primero!"],
+    "board.your_rank":["YOUR RANK: #{n}","SIRAN: #{n}","DEIN RANG: #{n}","TU PUESTO: #{n}"],
+    "board.no_rank":["Not ranked yet","Henüz sıralamada değilsin","Noch nicht platziert","Aún sin puesto"]};
   var lang = 'en';
   function t(key, vars, fallback) {
     var r = D[key], s = null;

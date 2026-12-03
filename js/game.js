@@ -532,6 +532,8 @@
   let turnN = 0, splitHits = 0, boomLeft = 0, wells = [], wellCd = 0;
   const BALL_CAP = 40; // hard cap on balls on screen (prism splits, mini balls): protects phones; multi-ball keeps its own 9
   let gravBlock = 0, thermalMult = 0, thermalKeep = false, runReacts = 0, reactLog = [], tozBoost = 0, cardBeams = [], rodDepth = 0;
+  // Leaderboard: single-use run nonce from Backend.startRun (only when Backend.available), run clock and bricks for the summary.
+  let runNonce = null, runStartMs = 0, runBricks = 0, boardMode = 'endless', board = null;
   let bossFin = null; // boss finisher actor (cosmetic only: the board is not changed by it)
   let climaxBiome = null, climax = null, finisher = null, finCd = 0, finNext = 25000, rowClears = [], fuseArm = 0, fuseSel = -1, levelKr = 0, piggyGain = 0;
   let mut = null, runPerk = '', mutXpDone = false, skinsPage = 0, sezonPage = -1, slot2Arm = 0;
@@ -673,6 +675,7 @@
     return rows;
   }
   function recordDaily() {
+    lbSubmit('daily');
     const t = String(todayKey());
     if (save.daily.date !== t) {
       const g = save.daily.date ? dayDiff(save.daily.date, t) : 99;
@@ -784,6 +787,7 @@
     virusT = 0; magnetT = 0; grav = null; gravHits = 0; gravIdx = 0; mirrorLines = []; mirrorCopying = 0; virusCapped = false; sterileDone = false;
     charge = { locked: false, stacks: 0 }; sinceTouch = 0; nukeMult = 1; perfectOn = false; perfStreak = 0;
     levelAssisted = false; reviveLevel = false; bounceKills = 0;
+    if (!custom) lbStart('campaign'); // campaign board = total stars; one nonce per level attempt
     if (has('safety')) shield = true;
     const rows = Array.isArray(level.rows) ? level.rows.slice(0, 14) : [];
     rows.forEach((row, r) => {
@@ -810,6 +814,7 @@
     arcIdx = 0; frostCrack = false;
     lives = 3; score = 0; nextLife = 0; synSeen = {}; deck = []; runRerolls = 1; runPhoenix = false; runKills = 0; endlessCardAt = 15000; offerPending = false; resetRunEconomy();
     mut = m || null; // weekend mutation rules (set before the first rows are generated)
+    lbStart(m ? 'mutation' : 'endless');
     startLevel(0, { name: m ? m.name : T('menu.endless'), theme: 0, speed: 1, boss: false, rows: [], endless: true });
     depth = 0; descendT = 0; endlessHits = 0;
     for (let i = 0; i < 6; i++) descend(true);
@@ -818,6 +823,7 @@
   function startDaily() {
     lives = 3; score = 0; nextLife = 0; synSeen = {}; resetRunEconomy();
     deck = dailyCards(todayKey()).map((id) => ({ id, lv: 1 })); // Simya Bulmacası: same 3 cards for everyone, L1
+    lbStart('daily');
     const d = dailyLevel(todayKey());
     dailyMod = d.mod;
     startLevel(0, d.level);
@@ -1017,6 +1023,7 @@
   function skipIntro() { intro.t = Math.max(intro.t, intro.dur - 0.15); }
 
   function saveEndless() {
+    lbSubmit(mut ? 'mutation' : 'endless');
     if (mut) { saveMut(); return; }
     save.endlessBest = Math.max(save.endlessBest, score);
     save.endlessDepth = Math.max(save.endlessDepth, depth);
@@ -1253,6 +1260,7 @@
     if (isGate(k)) return; // prisms only leave through their own explosion
     k.dead = true;
     if (++save.stats.bricks >= 1000) unlock('bricks1000');
+    runBricks++;
     if (ELEM[k.type]) { kazanAdd(1); masteryAdd(k.type); }
     if (k.type === 'F' && has('core')) {
       const ice = near(k.x + k.w / 2, k.y + k.h / 2, cardV('core')).filter((o) => o.type === 'I');
@@ -1371,6 +1379,7 @@
       save.unlocked = Math.max(save.unlocked, Math.min(levelIdx + 1, LV().length - 1));
       save.best = Math.max(save.best, score);
       if (save.stars.filter((n) => n === 3).length >= 10) unlock('stars10');
+      lbSubmit('campaign', { stars: save.stars.reduce((a, n) => a + (n || 0), 0) });
     }
     writeSave();
     sfx('levelClear');
@@ -2138,6 +2147,23 @@
   function payRun() { // 15 Toz per 1 000 new points since the last payout
     if (score > paidScore) { tozGain((score - paidScore) / 1000 * 15); paidScore = score; }
     writeSave();
+  }
+  const lbOn = () => { try { return !!(window.Backend && Backend.available); } catch (e) { return false; } };
+  const lbPeriod = (mode) => (mode === 'daily' ? String(todayKey()) : mode === 'mutation' ? String(isoWeek(todayKey())) : '');
+  function lbStart(mode) {
+    runNonce = null; runStartMs = Date.now(); runBricks = 0;
+    if (!lbOn()) return; // offline: local bests only, no network
+    try { Backend.startRun({ mode, period: lbPeriod(mode), guestId: save.guestId }).then((r) => { runNonce = r && r.ok ? r.nonce : null; }); } catch (e) { /* ignore */ }
+  }
+  // Sends the run summary once per nonce. The server recomputes plausibility and re-checks the name (client checks are a convenience only).
+  function lbSubmit(mode, extra) {
+    if (!lbOn() || !runNonce || userLvl) return;
+    const nc = nameCheck(save.name);
+    if (!nc.ok) return; // a name the filter rejects is never sent
+    const s = Object.assign({ mode, period: lbPeriod(mode), runId: runNonce, guestId: save.guestId, name: nc.name, score, depth: endless ? depth : 0,
+      level: levelIdx + 1, stars: 0, durationMs: Date.now() - runStartMs, bricks: runBricks }, extra || {});
+    runNonce = null;
+    try { Backend.submitScore(s).then(() => { board = null; }); } catch (e) { /* ignore */ }
   }
   function resetRunEconomy() { runReacts = 0; tozBoost = 0; runToz = 0; paidScore = 0; runAssisted = false; reviveRun = false; mut = null; runPerk = ''; mutXpDone = false; finNext = 25000; }
   // Card levels (Rogue only): L1->2 200, L2->3 500, L3->4 1 200 Toz.
@@ -4425,6 +4451,39 @@
     a11yEl.style.display = '';
   }
 
+  // Leaderboard screen: top 20 + your rank for the chosen board; an offline message while js/config.js is empty.
+  const BOARDS = ['campaign', 'endless', 'daily', 'mutation'];
+  function drawBoard() {
+    gameTransform(0, 0);
+    text(T('board.title'), W / 2, 40, 20, '#fff', 'center', '#7df0ff');
+    BOARDS.forEach((m, i) => btn(T('board.' + m), 8 + i * 87, 58, 83, 34, () => { boardMode = m; board = null; }, { size: 9, col: boardMode === m ? '#ffe14d' : 'rgba(255,255,255,0.3)' }));
+    if (!lbOn()) {
+      text(T('board.offline1'), W / 2, 220, 13, '#fff');
+      text(T('board.offline2'), W / 2, 244, 10, 'rgba(255,255,255,0.65)');
+      const own = boardMode === 'campaign' ? totalStars() : boardMode === 'endless' ? save.endlessBest : boardMode === 'daily' ? dailyBestToday() : (save.mut.week === isoWeek(todayKey()) ? save.mut.best : 0);
+      text(T('board.local_best') + fmtPts(own), W / 2, 290, 14, '#ffe14d');
+    } else {
+      if (!board || board.mode !== boardMode) {
+        board = { mode: boardMode, rows: null, rank: null };
+        const b = board, period = lbPeriod(boardMode);
+        try {
+          Backend.top({ mode: boardMode, period, limit: 20 }).then((r) => { b.rows = r; });
+          Backend.myRank({ mode: boardMode, period, guestId: save.guestId }).then((r) => { b.rank = r; });
+        } catch (e) { b.rows = []; }
+      }
+      if (!board.rows) text(T('board.loading'), W / 2, 220, 12, 'rgba(255,255,255,0.7)');
+      else if (!board.rows.length) text(T('board.empty'), W / 2, 220, 12, 'rgba(255,255,255,0.7)');
+      else board.rows.slice(0, 20).forEach((r, i) => {
+        const y = 110 + i * 21;
+        text(String(r.rank || i + 1), 24, y, 10, '#ffe14d', 'left');
+        text(String(r.name || '?').slice(0, 16), 54, y, 10, '#fff', 'left');
+        text(fmtPts(r.score || 0), W - 24, y, 10, '#7df0ff', 'right');
+      });
+      text(board.rank ? T('board.your_rank', { n: board.rank.rank }) : T('board.no_rank'), W / 2, 540, 11, '#7dff3c');
+    }
+    btn(T('btn.back'), 100, 560, 160, 34, () => go(() => setScreen('profil')), { col: th().acc2 });
+  }
+
   function drawProfil() {
     gameTransform(0, 0); drawCurrency();
     text(T('profile.title'), W / 2, 62, 22, '#fff', 'center', th().acc);
@@ -4447,6 +4506,7 @@
     text(nameMsg || 'ID ' + save.guestId, W / 2, 372, nameMsg ? 9 : 7.5, nameMsg ? '#ff8a8a' : 'rgba(255,255,255,0.55)');
     text(T('lang.title'), W / 2, 456, 10, 'rgba(255,255,255,0.6)');
     I18N_LANGS().forEach((l, i) => btn(l.name, 30 + i * 76, 466, 70, 44, () => setLanguage(l.code), { size: 11, col: save.lang === l.code ? '#ffe14d' : 'rgba(255,255,255,0.35)' }));
+    btn(T('board.title'), 30, 518, 300, 44, () => go(() => { board = null; setScreen('board'); }), { size: 14, col: '#7df0ff' });
     btn(save.account ? T('profile.account') + save.account.provider.toUpperCase() : T('profile.sign_in'), 30, 394, 300, 46, () => go(() => setScreen('login')), { size: 14, col: '#F5B700' });
     drawTabs();
   }
@@ -4953,7 +5013,7 @@
     if (musicInt && screen !== 'play' && screen !== 'pause' && screen !== 'card' && screen !== 'deck') { musicInt = 0; try { if (window.SFX && SFX.setIntensity) SFX.setIntensity(0); } catch (e) { /* ignore */ } }
 
     ui = [];
-    if (['title', 'select', 'skins', 'daily', 'ach', 'mylevels', 'fun', 'kazan', 'cards', 'shop', 'profil', 'cal', 'sezon', 'mut', 'fuse', 'login', 'craft'].includes(screen)) themeIdx = 0;
+    if (['title', 'select', 'skins', 'daily', 'ach', 'mylevels', 'fun', 'kazan', 'cards', 'shop', 'profil', 'cal', 'sezon', 'mut', 'fuse', 'login', 'craft', 'board'].includes(screen)) themeIdx = 0;
     loginA11y(screen === 'login');
     if (screen === 'editor' && ed) themeIdx = ed.theme;
     drawBackground();
@@ -4974,6 +5034,7 @@
     else if (screen === 'mut') drawMut();
     else if (screen === 'fuse') drawFuse();
     else if (screen === 'craft') drawCraft();
+    else if (screen === 'board') drawBoard();
     else if (screen === 'login') drawLogin();
     else {
       drawScene();
@@ -5040,6 +5101,7 @@
       setName: (v) => { const p = window.prompt; window.prompt = () => v; try { editName(); } finally { window.prompt = p; } return { name: save.name, msg: nameMsg }; },
       screen: (sc) => { if (sc === 'skins2' || sc === 'skins3' || sc === 'skins4') { skinsPage = +sc.slice(-1) - 1; sc = 'skins'; } else if (sc === 'skins') skinsPage = 0; setScreen(sc); return screen; },
       lang: (c) => { setLanguage(c); return I18N.lang; },
+      lb: () => ({ on: lbOn(), nonce: runNonce, bricks: runBricks, board: boardMode, cfg: window.BB_CONFIG }),
       login: () => ({ screen, seen: save.loginSeen, account: save.account, auth: window.Auth ? { available: Auth.available, n: Auth.providers.length } : null, a11y: a11yEl ? [...a11yEl.querySelectorAll('button')].map((b) => b.textContent + (b.disabled ? ' [disabled]' : '')) : null }),
       i: () => ({ launcher: save.cos.launcher, bossfin: save.cos.bossfin, trail: save.cos.trail, frags: save.frags, bossFin: bossFin && bossFin.id, owned: Object.keys(save.cos.owned),
         bundles: BUNDLES.map((bd) => Object.assign({ id: bd.id, price: bd.price }, bundleInfo(bd), { missing: bundleInfo(bd).missing.length })), ballCap: BALL_CAP }),

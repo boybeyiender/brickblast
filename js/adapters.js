@@ -58,14 +58,32 @@
     signIn: function () { return Promise.reject(new Error('Henüz bağlı değil')); },
   };
 
-  // Online services. Offline today.
+  // Online services. Offline until js/config.js has a Supabase URL + anon key; with config null nothing touches the network.
+  // The client only sends a run summary; the server (design/BACKEND.sql) recomputes plausibility and owns the stored score.
+  var cfg = window.BB_CONFIG || {};
+  var ON = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
+  function rpc(fn, args) {
+    if (!ON) return Promise.resolve(null);
+    try {
+      return fetch(cfg.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY },
+        body: JSON.stringify(args || {}),
+      }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
   window.Backend = {
-    available: false,
+    available: ON,
+    // modes: 'campaign' (total stars), 'endless' (best score), 'daily' (period = YYYYMMDD), 'mutation' (period = ISO week yyyyww)
+    startRun: function (o) { return rpc('start_run', { p_mode: o.mode, p_period: String(o.period || ''), p_guest: o.guestId }).then(function (r) { return r && r.nonce ? { ok: true, nonce: r.nonce } : { ok: false }; }); },
+    // s: { mode, period, runId (nonce from startRun, single use), guestId, name, score, depth, level, stars, durationMs, bricks }
+    // The name was checked by NameFilter on the client; the server re-checks it (never trust the client).
+    submitScore: function (s) { return rpc('submit_score', { p: s }).then(function (r) { return r && r.ok ? { ok: true, rank: r.rank } : { ok: false, reason: r && r.reason }; }); },
+    top: function (o) { return rpc('top_scores', { p_mode: o.mode, p_period: String(o.period || ''), p_limit: Math.min(50, o.limit || 20) }).then(function (r) { return Array.isArray(r) ? r : []; }); },
+    myRank: function (o) { return rpc('my_rank', { p_mode: o.mode, p_period: String(o.period || ''), p_guest: o.guestId }).then(function (r) { return r && r.rank ? { rank: r.rank, score: r.score } : null; }); },
     linkAccount: function () { return Promise.resolve({ ok: false }); },
     pushSave: function () { return Promise.resolve({ ok: false }); },
     pullSave: function () { return Promise.resolve(null); },
-    submitScore: function () { return Promise.resolve({ ok: false }); }, // meta: { assisted, cards, seed }
-    leaderboard: function () { return Promise.resolve([]); },
     registerPush: function () { return Promise.resolve({ ok: false }); },
     verifyReceipt: function () { return Promise.resolve({ ok: false }); },
   };
